@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var panelLayer: FrameLayout
 
-    private val panels = mutableListOf<FrameLayout>()
+    private val panels = mutableListOf<LinearLayout>()
     private var hidden = false
     private var panelNumber = 0
 
