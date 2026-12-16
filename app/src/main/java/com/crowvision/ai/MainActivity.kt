@@ -7,9 +7,13 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
+import android.view.KeyEvent
 import android.view.View
-import android.widget.Button
+import android.view.inputmethod.EditorInfo
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -29,7 +33,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var panelLayer: FrameLayout
 
     private val panels = mutableListOf<LinearLayout>()
-    private var hidden = false
     private var panelNumber = 0
 
     private val permissionLauncher =
@@ -44,22 +47,10 @@ class MainActivity : ComponentActivity() {
         root = FrameLayout(this)
 
         previewView = PreviewView(this)
-        root.addView(
-            previewView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
         panelLayer = FrameLayout(this)
-        root.addView(
-            panelLayer,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        root.addView(panelLayer, FrameLayout.LayoutParams(-1, -1))
 
         createToolbar()
         createBottomBar()
@@ -67,9 +58,8 @@ class MainActivity : ComponentActivity() {
 
         addVirtualScreen()
 
-        if (ContextCompat.checkSelfPermission(
-                this, Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
         ) {
             startCamera()
         } else {
@@ -81,49 +71,41 @@ class MainActivity : ComponentActivity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = rounded(0xEE101827.toInt(), 14)
         }
 
         val title = TextView(this).apply {
             text = "CROW VISION AI"
-            textSize = 15f
+            textSize = 14f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
         }
 
         bar.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
-
-        bar.addView(makeButton("+ SCREEN") {
-            addVirtualScreen()
-        })
+        bar.addView(makeButton("+ SCREEN") { addVirtualScreen() })
 
         bar.addView(makeButton("HIDE") {
-            hidden = !hidden
-            panels.forEach { it.visibility = if (hidden) View.GONE else View.VISIBLE }
+            panels.forEach { it.visibility = View.GONE }
         })
 
-        val params = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            dp(60),
-            Gravity.TOP
-        ).apply {
-            setMargins(dp(8), dp(8), dp(8), 0)
-        }
-
-        root.addView(bar, params)
+        root.addView(
+            bar,
+            FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP).apply {
+                setMargins(dp(8), dp(8), dp(8), 0)
+            }
+        )
     }
 
     private fun createBottomBar() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(6), dp(5), dp(6), dp(5))
             background = rounded(0xEE101827.toInt(), 14)
         }
 
-        bar.addView(makeButton("SHOW SCREENS") {
-            hidden = false
+        bar.addView(makeButton("SHOW") {
             panels.forEach { it.visibility = View.VISIBLE }
         })
 
@@ -132,15 +114,12 @@ class MainActivity : ComponentActivity() {
             panels.clear()
         })
 
-        val params = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            dp(58),
-            Gravity.BOTTOM
-        ).apply {
-            setMargins(dp(8), 0, dp(8), dp(8))
-        }
-
-        root.addView(bar, params)
+        root.addView(
+            bar,
+            FrameLayout.LayoutParams(-1, dp(54), Gravity.BOTTOM).apply {
+                setMargins(dp(8), 0, dp(8), dp(8))
+            }
+        )
     }
 
     private fun addVirtualScreen() {
@@ -148,7 +127,7 @@ class MainActivity : ComponentActivity() {
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(0xEE142438.toInt(), 16)
+            background = rounded(0xFF142438.toInt(), 14)
             elevation = dp(12).toFloat()
             clipToOutline = true
         }
@@ -156,18 +135,18 @@ class MainActivity : ComponentActivity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(6), 0)
+            setPadding(dp(10), 0, dp(5), 0)
             setBackgroundColor(0xFF087FA8.toInt())
         }
 
         val heading = TextView(this).apply {
-            text = "VIRTUAL SCREEN $panelNumber"
-            textSize = 13f
+            text = "CROW SCREEN $panelNumber • DRAG"
+            textSize = 12f
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
         }
 
-        header.addView(heading, LinearLayout.LayoutParams(0, dp(44), 1f))
+        header.addView(heading, LinearLayout.LayoutParams(0, dp(38), 1f))
 
         header.addView(makeButton("×") {
             panelLayer.removeView(panel)
@@ -176,42 +155,91 @@ class MainActivity : ComponentActivity() {
 
         panel.addView(header)
 
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+        val addressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setBackgroundColor(0xFF203449.toInt())
         }
 
-        val monitor = TextView(this).apply {
-            text = "CROW DISPLAY\n\nYour virtual workspace"
-            textSize = 17f
-            gravity = Gravity.CENTER
+        val address = EditText(this).apply {
+            setSingleLine(true)
+            textSize = 13f
             setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            background = rounded(0xFF203D59.toInt(), 10)
+            setHintTextColor(0xFFB7C8D8.toInt())
+            hint = "Enter website address"
+            setPadding(dp(8), 0, dp(8), 0)
+            setBackground(rounded(0xFF304A60.toInt(), 7))
+            imeOptions = EditorInfo.IME_ACTION_GO
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
 
-        body.addView(
-            monitor,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
+        addressRow.addView(address, LinearLayout.LayoutParams(0, dp(40), 1f))
 
-        val info = TextView(this).apply {
-            text = "Drag the blue title bar to move this screen"
-            textSize = 10f
+        val web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            loadUrl("https://www.google.com")
+        }
+
+        fun goToAddress() {
+            var url = address.text.toString().trim()
+            if (url.isBlank()) return
+
+            if (!url.contains("://")) {
+                url = if (url.contains(".") && !url.contains(" ")) {
+                    "https://$url"
+                } else {
+                    "https://www.google.com/search?q=" +
+                        java.net.URLEncoder.encode(url, "UTF-8")
+                }
+            }
+
+            web.loadUrl(url)
+            address.clearFocus()
+        }
+
+        addressRow.addView(makeButton("GO") { goToAddress() })
+
+        address.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_GO ||
+                event?.keyCode == KeyEvent.KEYCODE_ENTER
+            ) {
+                goToAddress()
+                true
+            } else {
+                false
+            }
+        }
+
+        panel.addView(addressRow)
+
+        val webHolder = FrameLayout(this)
+        webHolder.addView(web, FrameLayout.LayoutParams(-1, -1))
+        panel.addView(webHolder, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setTextColor(0xFFB8D7EA.toInt())
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+            setBackgroundColor(0xFF142438.toInt())
         }
 
-        body.addView(info, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(30)
-        ))
+        controls.addView(makeButton("BACK") {
+            if (web.canGoBack()) web.goBack()
+        })
 
-        panel.addView(body)
+        controls.addView(makeButton("REFRESH") { web.reload() })
+
+        controls.addView(makeButton("FORWARD") {
+            if (web.canGoForward()) web.goForward()
+        })
+
+        panel.addView(controls)
 
         header.setOnTouchListener(object : View.OnTouchListener {
             var startX = 0f
@@ -219,9 +247,9 @@ class MainActivity : ComponentActivity() {
             var downX = 0f
             var downY = 0f
 
-            override fun onTouch(view: View, event: MotionEvent): Boolean {
+            override fun onTouch(view: View, event: android.view.MotionEvent): Boolean {
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
+                    android.view.MotionEvent.ACTION_DOWN -> {
                         downX = event.rawX
                         downY = event.rawY
                         startX = panel.x
@@ -230,11 +258,18 @@ class MainActivity : ComponentActivity() {
                         return true
                     }
 
-                    MotionEvent.ACTION_MOVE -> {
-                        panel.x = (startX + event.rawX - downX)
-                            .coerceIn(0f, (root.width - panel.width).toFloat().coerceAtLeast(0f))
-                        panel.y = (startY + event.rawY - downY)
-                            .coerceIn(dp(70).toFloat(), (root.height - panel.height - dp(65)).toFloat().coerceAtLeast(dp(70).toFloat()))
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        panel.x = (startX + event.rawX - downX).coerceIn(
+                            0f,
+                            (root.width - panel.width).toFloat().coerceAtLeast(0f)
+                        )
+
+                        panel.y = (startY + event.rawY - downY).coerceIn(
+                            dp(68).toFloat(),
+                            (root.height - panel.height - dp(60))
+                                .toFloat().coerceAtLeast(dp(68).toFloat())
+                        )
+
                         return true
                     }
                 }
@@ -242,39 +277,34 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        val params = FrameLayout.LayoutParams(
-            dp(300),
-            dp(220)
-        ).apply {
-            leftMargin = dp(16 + ((panelNumber - 1) % 3) * 12)
-            topMargin = dp(100 + ((panelNumber - 1) % 4) * 25)
+        val params = FrameLayout.LayoutParams(dp(330), dp(390)).apply {
+            leftMargin = dp(12 + ((panelNumber - 1) % 2) * 10)
+            topMargin = dp(76 + ((panelNumber - 1) % 3) * 18)
         }
 
         panelLayer.addView(panel, params)
         panels.add(panel)
-
-        hidden = false
         panels.forEach { it.visibility = View.VISIBLE }
     }
 
     private fun makeButton(label: String, action: () -> Unit): TextView {
         return TextView(this).apply {
             text = label
-            textSize = 12f
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(0xFF17658A.toInt(), 8)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = rounded(0xFF17658A.toInt(), 7)
             isClickable = true
             setOnClickListener { action() }
-            val params = LinearLayout.LayoutParams(
+
+            layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(42)
+                dp(38)
             ).apply {
-                setMargins(dp(3), 0, dp(3), 0)
+                setMargins(dp(2), 0, dp(2), 0)
             }
-            layoutParams = params
         }
     }
 
@@ -293,18 +323,18 @@ class MainActivity : ComponentActivity() {
         val future = ProcessCameraProvider.getInstance(this)
 
         future.addListener({
-            val cameraProvider = future.get()
+            val provider = future.get()
             val preview = Preview.Builder().build()
             preview.setSurfaceProvider(previewView.surfaceProvider)
 
             try {
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                provider.unbindAll()
+                provider.bindToLifecycle(
                     this,
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     preview
                 )
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 Toast.makeText(this, "Camera could not start", Toast.LENGTH_LONG).show()
             }
         }, ContextCompat.getMainExecutor(this))
