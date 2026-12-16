@@ -37,3 +37,27 @@ dependencies {
 
     implementation 'com.google.mediapipe:tasks-vision:latest.release'
 }
+
+def handModel = file("$projectDir/src/main/assets/hand_landmarker.task")
+
+tasks.register("downloadHandLandmarkerModel") {
+    outputs.file(handModel)
+    doLast {
+        if (!handModel.exists()) {
+            handModel.parentFile.mkdirs()
+            def modelUrl = new URL("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task")
+            modelUrl.withInputStream { input ->
+                handModel.withOutputStream { output ->
+                    output << input
+                }
+            }
+        }
+        if (!handModel.exists() || handModel.length() < 1000000) {
+            throw new GradleException("Hand Landmarker model download failed")
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("downloadHandLandmarkerModel")
+}
